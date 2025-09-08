@@ -22,13 +22,17 @@ class ModernButton(tk.Canvas):
         self.bind("<Enter>", self.on_enter)
         self.bind("<Leave>", self.on_leave)
         self.bind("<Button-1>", self.on_click)
+
     def on_enter(self, e):
         self.itemconfig(self.rect, fill=self.hover_bg)
+
     def on_leave(self, e):
         self.itemconfig(self.rect, fill=self.bg)
+
     def on_click(self, e):
         if self.command:
             self.command()
+
     def config(self, **kwargs):
         if 'text' in kwargs:
             self.itemconfig(self.text, text=kwargs['text'])
@@ -60,25 +64,35 @@ class ModernEntry(tk.Frame):
         self.entry.bind("<FocusIn>", self.on_focus_in)
         self.entry.bind("<FocusOut>", self.on_focus_out)
         self.entry.bind("<KeyRelease>", self.on_key_release)
+
     def on_focus_in(self, e):
         if self.placeholder_active:
             self.entry.delete(0, tk.END)
             self.canvas.itemconfig(self.text, text="", fill="#2d3748")
             self.placeholder_active = False
+        else:
+            self.entry.select_range(0, tk.END)
+
     def on_focus_out(self, e):
         if not self.entry.get():
             self.canvas.itemconfig(self.text, text=self.placeholder, fill="#a0aec0")
             self.placeholder_active = True
+
     def on_key_release(self, e):
         if self.entry.get():
             self.canvas.itemconfig(self.text, text="", fill="#2d3748")
+
     def get(self):
         return self.entry.get()
+
     def delete(self, start, end):
         self.entry.delete(start, end)
+
     def insert(self, index, text):
         self.entry.insert(index, text)
         self.on_key_release(None)
+        self.placeholder_active = False
+
     def bind(self, sequence, func):
         self.entry.bind(sequence, func)
 
@@ -103,15 +117,19 @@ class ModernComboBox(tk.Frame):
         self.canvas.bind("<Enter>", self.on_enter)
         self.canvas.bind("<Leave>", self.on_leave)
         self.menu_window = None
+
     def on_enter(self, e):
         self.canvas.config(cursor="hand2")
+
     def on_leave(self, e):
         self.canvas.config(cursor="")
+
     def toggle_menu(self, e):
         if self.menu_window:
             self.hide_menu()
         else:
             self.show_menu()
+
     def show_menu(self):
         x = self.winfo_rootx()
         y = self.winfo_rooty() + self.winfo_height()
@@ -138,14 +156,17 @@ class ModernComboBox(tk.Frame):
             item_label.bind("<Button-1>", lambda e, v=value: self.select_value(v))
         self.menu_window.bind("<FocusOut>", lambda e: self.hide_menu())
         self.menu_window.focus_set()
+
     def hide_menu(self):
         if self.menu_window:
             self.menu_window.destroy()
             self.menu_window = None
+
     def select_value(self, value):
         self.selected.set(value)
         self.canvas.itemconfig(self.text, text=value)
         self.hide_menu()
+
     def get(self):
         return self.selected.get()
 
@@ -158,27 +179,24 @@ class DatebaseManager:
         self.data = self.load_data()
         self.color_schemes = self.load_color_schemes()
         self.is_dark_mode = self.config.get("dark_mode", True)
-        self.language_mode = self.config.get("language", 0)  # 0=中文, 1=英文
+        self.language_mode = self.config.get("language", 0)
         self.current_scheme_index = self.config.get("scheme_index", 0)
         self.window_size = self.config.get("window_size", (800, 500))
         self.window_position = self.config.get("window_position", None)
         self.fullscreen = self.config.get("fullscreen", False)
         self.pre_fullscreen_geometry = self.config.get("pre_fullscreen_geometry", f"{self.window_size[0]}x{self.window_size[1]}")
-
+        self.privacy_mode = self.config.get("privacy_mode", False)
         self.root = tk.Tk()
         self.root.title("Datebase")
-        # 初始几何形状设置为空，后续在 create_main_interface 中处理居中
         self.apply_theme_and_scheme()
         self.root.configure(bg=self.colors["bg"])
-        self.root.geometry("")
-        self.root.minsize(600, 400)
+        self.root.geometry(f"{self.window_size[0]}x{self.window_size[1]}")
+        self.root.minsize(800, 600)
         self.root.overrideredirect(True)
-
         try:
             self.root.iconbitmap("datebase_icon.ico")
         except:
             pass
-
         self.root.bind('<F4>', self.emergency_close)
         self.root.bind('<F11>', self.toggle_fullscreen)
         self.root.bind('<Control-h>', self.show_help)
@@ -194,7 +212,8 @@ class DatebaseManager:
         self.root.bind('<Control-D>', self.delete_selected_item)
         self.root.bind('<Control-u>', self.edit_selected_item)
         self.root.bind('<Control-U>', self.edit_selected_item)
-
+        self.root.bind('<Control-p>', self.toggle_privacy_mode)
+        self.root.bind('<Control-P>', self.toggle_privacy_mode)
         self.current_index = 0
         self.item_height = 100
         self.item_padding = 10
@@ -207,11 +226,7 @@ class DatebaseManager:
         self.delete_pending = False
         self.delete_warning_label = None
         self.view_window = None
-
-        # 创建主界面
         self.create_main_interface()
-
-        # 如果配置要求全屏，则稍后启动全屏
         if self.fullscreen:
             self.root.after(100, self.toggle_fullscreen)
 
@@ -232,10 +247,11 @@ class DatebaseManager:
                     "dark_mode": self.is_dark_mode,
                     "language": self.language_mode,
                     "scheme_index": self.current_scheme_index,
-                    "window_size": (self.root.winfo_width(), self.root.winfo_height()),
+                    "window_size": (max(800, self.root.winfo_width()), max(600, self.root.winfo_height())),
                     "window_position": (self.root.winfo_x(), self.root.winfo_y()),
                     "fullscreen": self.fullscreen,
-                    "pre_fullscreen_geometry": self.pre_fullscreen_geometry
+                    "pre_fullscreen_geometry": self.pre_fullscreen_geometry,
+                    "privacy_mode": self.privacy_mode
                 }, f, ensure_ascii=False, indent=2)
         except Exception as e:
             print(f"保存配置时出错: {e}")
@@ -355,13 +371,11 @@ class DatebaseManager:
             self.colors = scheme["dark"]
         else:
             self.colors = scheme["light"]
-        # 注意：这里不直接设置 root bg，而是在 refresh_ui 或 create_main_interface 中处理
-        # self.root.configure(bg=self.colors["bg"])
 
     def toggle_theme(self, event=None):
         self.is_dark_mode = not self.is_dark_mode
         self.apply_theme_and_scheme()
-        self.animate_theme_change() # 使用动画刷新
+        self.animate_theme_change()
         self.save_config()
 
     def animate_theme_change(self):
@@ -392,7 +406,6 @@ class DatebaseManager:
                         intermediate_colors[key] = current_colors[key]
                 self.root.after(0, self.update_colors, intermediate_colors)
             self.root.after(0, self.update_colors, target_colors)
-            # 确保最终状态正确
             self.root.after(0, self.refresh_ui_components)
         threading.Thread(target=animate, daemon=True).start()
 
@@ -407,67 +420,62 @@ class DatebaseManager:
         return '#{:02x}{:02x}{:02x}'.format(rgb_color[0], rgb_color[1], rgb_color[2])
 
     def update_colors(self, colors):
-        # 更新主窗口背景
         self.root.configure(bg=colors["bg"])
-
-        # 更新主框架
         if hasattr(self, 'main_frame') and self.main_frame.winfo_exists():
             self.main_frame.configure(bg=colors["bg"], highlightbackground=colors["border"])
-
-        # 更新标题栏组件
         if hasattr(self, 'title_bar_widgets'):
              for widget in self.title_bar_widgets:
                  if isinstance(widget, (tk.Label, tk.Button)) and widget.winfo_exists():
                      widget.configure(bg=colors["bg"], fg=colors["title_fg"] if isinstance(widget, tk.Label) and widget.cget("text") == "📅 Datebase" else colors["fg"])
                  elif widget.winfo_exists():
                      widget.configure(bg=colors["bg"])
-
-        # 更新画布和滚动框架
         if hasattr(self, 'canvas') and self.canvas.winfo_exists():
             self.canvas.configure(bg=colors["bg"])
         if hasattr(self, 'scrollable_frame') and self.scrollable_frame.winfo_exists():
             self.scrollable_frame.configure(bg=colors["bg"])
-
-        # 更新边界指示器
         if hasattr(self, 'top_boundary') and self.top_boundary.winfo_exists():
             self.top_boundary.configure(bg=self.darken_color(colors["bg"], 20))
         if hasattr(self, 'bottom_boundary') and self.bottom_boundary.winfo_exists():
             self.bottom_boundary.configure(bg=self.darken_color(colors["bg"], 20))
 
-    # 新增方法：只刷新界面组件的颜色和文本，不重建整个界面
     def refresh_ui_components(self):
-        self.update_colors(self.colors) # 确保颜色是最新的
-        self.refresh_upcoming_dates() # 刷新日期列表项
+        self.update_colors(self.colors)
+        self.refresh_upcoming_dates()
 
     def toggle_language(self, event=None):
         self.language_mode = 1 - self.language_mode
         self.save_config()
-        # 切换语言时，刷新界面组件（包括文本）
         self.refresh_ui_components()
 
     def cycle_scheme(self, event=None):
         self.current_scheme_index = (self.current_scheme_index + 1) % len(self.color_schemes)
         self.apply_theme_and_scheme()
-        self.refresh_ui_components() # 刷新组件以应用新方案
+        self.refresh_ui_components()
         self.save_config()
 
     def refresh_ui(self):
-        # 仅在需要完全重建界面时调用（例如首次启动）
-        # 平时切换主题/语言应调用 refresh_ui_components
         self.create_main_interface()
 
     def save_data_and_refresh(self):
         self.save_data()
         self.refresh_upcoming_dates()
 
+    def toggle_privacy_mode(self, event=None):
+        self.privacy_mode = not self.privacy_mode
+        self.save_config()
+        self.refresh_upcoming_dates()
+        if hasattr(self, 'privacy_btn'):
+            self.privacy_btn.config(text="👁")
+
+    def mask_text(self, text):
+        if len(text) <= 1:
+            return text
+        return text[0] + '*' * (len(text) - 1)
+
     def create_main_interface(self):
-        # 销毁现有子部件
         for widget in self.root.winfo_children():
             widget.destroy()
-
         self.apply_theme_and_scheme()
-
-        # 主框架
         self.main_frame = tk.Frame(
             self.root,
             bg=self.colors["bg"],
@@ -475,73 +483,51 @@ class DatebaseManager:
             highlightbackground=self.colors["border"]
         )
         self.main_frame.pack(fill=tk.BOTH, expand=True, padx=10, pady=10)
-
-        # 创建标题栏
         self.create_title_bar()
-
-        # 内容框架
         content_frame = tk.Frame(self.main_frame, bg=self.colors["bg"])
         content_frame.pack(fill=tk.BOTH, expand=True, padx=0, pady=10)
-
-        # 顶部边界
         self.top_boundary = tk.Frame(
             content_frame,
             height=3,
             bg=self.darken_color(self.colors["bg"], 20)
         )
         self.top_boundary.pack(side=tk.TOP, fill=tk.X)
-
-        # 画布
         self.canvas = tk.Canvas(
             content_frame,
             bg=self.colors["bg"],
             highlightthickness=0
         )
         self.canvas.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
-
-        # 底部边界
         self.bottom_boundary = tk.Frame(
             content_frame,
             height=3,
             bg=self.darken_color(self.colors["bg"], 20)
         )
         self.bottom_boundary.pack(side=tk.BOTTOM, fill=tk.X)
-
-        # 可滚动框架
         self.scrollable_frame = tk.Frame(self.canvas, bg=self.colors["bg"])
         self.canvas_window = self.canvas.create_window(
             (0, 0),
             window=self.scrollable_frame,
             anchor="nw"
         )
-
-        # 绑定事件
         self.canvas.bind("<Configure>", self.on_canvas_configure)
         self.scrollable_frame.bind("<Configure>", self.on_frame_configure)
         self.canvas.bind_all("<MouseWheel>", self.on_mousewheel)
         self.canvas.bind("<Button-4>", self.on_mousewheel)
         self.canvas.bind("<Button-5>", self.on_mousewheel)
-
-        # 刷新日期列表
         self.refresh_upcoming_dates()
-
-        # --- 关键修改：处理窗口位置 ---
-        # 如果有保存的位置信息，则使用它
         if self.window_position and not self.fullscreen:
-            self.root.geometry(f"+{self.window_position[0]}+{self.window_position[1]}")
+            self.root.geometry(f"{self.window_size[0]}x{self.window_size[1]}+{self.window_position[0]}+{self.window_position[1]}")
         else:
-            # 如果没有保存的位置（首次启动或位置丢失），则居中
-            self.root.update_idletasks() # 确保窗口尺寸已计算
-            width = self.root.winfo_width()
-            height = self.root.winfo_height()
+            self.root.update_idletasks()
+            width = max(800, self.root.winfo_width())
+            height = max(600, self.root.winfo_height())
             x = (self.root.winfo_screenwidth() // 2) - (width // 2)
             y = (self.root.winfo_screenheight() // 2) - (height // 2)
-            self.root.geometry(f"+{x}+{y}")
-            # 更新配置中的位置
+            self.root.geometry(f"{width}x{height}+{x}+{y}")
             self.window_position = (x, y)
+            self.window_size = (width, height)
             self.save_config()
-
-         # 创建上下文菜单
         self.create_context_menu()
 
     def create_title_bar(self):
@@ -556,7 +542,6 @@ class DatebaseManager:
         title_bar.pack(fill=tk.X, padx=0, pady=(0, 10))
         title_bar.pack_propagate(False)
         self.title_bar_widgets.append(title_bar)
-
         title_label = tk.Label(
             title_bar,
             text="📅 Datebase",
@@ -566,11 +551,23 @@ class DatebaseManager:
         )
         title_label.pack(side=tk.LEFT, padx=10)
         self.title_bar_widgets.append(title_label)
-
         control_frame = tk.Frame(title_bar, bg=self.colors["bg"])
         control_frame.pack(side=tk.RIGHT, padx=5)
         self.title_bar_widgets.append(control_frame)
-
+        self.privacy_btn = tk.Label(
+            control_frame,
+            text="👁",
+            font=('Segoe UI Symbol', 12),
+            bg=self.colors["bg"],
+            fg=self.colors["fg"],
+            cursor="hand2",
+            padx=5
+        )
+        self.privacy_btn.pack(side=tk.LEFT)
+        self.privacy_btn.bind("<Button-1>", self.toggle_privacy_mode)
+        self.privacy_btn.bind("<Enter>", lambda e: self.privacy_btn.configure(bg=self.colors["button_hover"]))
+        self.privacy_btn.bind("<Leave>", lambda e: self.privacy_btn.configure(bg=self.colors["bg"]))
+        self.title_bar_widgets.append(self.privacy_btn)
         theme_btn = tk.Label(
             control_frame,
             text="🌓",
@@ -585,22 +582,20 @@ class DatebaseManager:
         theme_btn.bind("<Enter>", lambda e: theme_btn.configure(bg=self.colors["button_hover"]))
         theme_btn.bind("<Leave>", lambda e: theme_btn.configure(bg=self.colors["bg"]))
         self.title_bar_widgets.append(theme_btn)
-
         lang_btn = tk.Label(
             control_frame,
-            text="汉" if self.language_mode == 0 else "EN",
+            text="语言(language)",
             font=('Segoe UI', 10),
             bg=self.colors["bg"],
             fg=self.colors["fg"],
             cursor="hand2",
             padx=5
-        )
+            )
         lang_btn.pack(side=tk.LEFT)
         lang_btn.bind("<Button-1>", self.toggle_language)
         lang_btn.bind("<Enter>", lambda e: lang_btn.configure(bg=self.colors["button_hover"]))
         lang_btn.bind("<Leave>", lambda e: lang_btn.configure(bg=self.colors["bg"]))
         self.title_bar_widgets.append(lang_btn)
-
         minimize_btn = tk.Label(
             control_frame,
             text="—",
@@ -615,7 +610,6 @@ class DatebaseManager:
         minimize_btn.bind("<Enter>", lambda e: minimize_btn.configure(bg=self.colors["button_hover"]))
         minimize_btn.bind("<Leave>", lambda e: minimize_btn.configure(bg=self.colors["bg"]))
         self.title_bar_widgets.append(minimize_btn)
-
         close_btn = tk.Label(
             control_frame,
             text="×",
@@ -630,7 +624,6 @@ class DatebaseManager:
         close_btn.bind("<Enter>", lambda e: close_btn.configure(bg="#ff4444", fg="white"))
         close_btn.bind("<Leave>", lambda e: close_btn.configure(bg=self.colors["bg"], fg=self.colors["fg"]))
         self.title_bar_widgets.append(close_btn)
-
         title_bar.bind("<ButtonPress-1>", self.on_title_press)
         title_bar.bind("<B1-Motion>", self.on_title_motion)
         title_label.bind("<ButtonPress-1>", self.on_title_press)
@@ -687,7 +680,6 @@ class DatebaseManager:
             self.top_boundary.config(bg=self.colors["bg"])
         else:
             self.top_boundary.config(bg=self.darken_color(self.colors["bg"], 20))
-
         _, y1 = self.canvas.yview()
         if y1 >= 1:
             self.bottom_boundary.config(bg=self.colors["bg"])
@@ -704,7 +696,6 @@ class DatebaseManager:
         x = self.root.winfo_x() + deltax
         y = self.root.winfo_y() + deltay
         self.root.geometry(f"+{x}+{y}")
-        # 更新并保存当前位置
         self.window_position = (x, y)
         self.save_config()
 
@@ -747,14 +738,13 @@ class DatebaseManager:
         self.help_window = tk.Toplevel(self.root)
         help_win = self.help_window
         help_win.title("帮助")
-        help_win.geometry("500x400")
+        help_win.geometry("500x500")
         help_win.configure(bg=self.colors["bg"])
         help_win.overrideredirect(True)
         help_win.attributes('-topmost', True)
         x = self.root.winfo_x() + (self.root.winfo_width() - 500) // 2
-        y = self.root.winfo_y() + (self.root.winfo_height() - 400) // 2
-        help_win.geometry(f"500x400+{x}+{y}")
-
+        y = self.root.winfo_y() + (self.root.winfo_height() - 500) // 2
+        help_win.geometry(f"500x500+{x}+{y}")
         main_frame = tk.Frame(
             help_win,
             bg=self.colors["bg"],
@@ -762,7 +752,6 @@ class DatebaseManager:
             highlightbackground=self.colors["border"]
         )
         main_frame.pack(fill=tk.BOTH, expand=True, padx=1, pady=1)
-
         title_bar = tk.Frame(main_frame, bg=self.colors["bg"], height=30)
         title_bar.pack(fill=tk.X)
         title_bar.pack_propagate(False)
@@ -787,10 +776,8 @@ class DatebaseManager:
         close_btn.bind("<Button-1>", lambda e: help_win.destroy())
         close_btn.bind("<Enter>", lambda e: close_btn.configure(bg="#ff4444", fg="white"))
         close_btn.bind("<Leave>", lambda e: close_btn.configure(bg=self.colors["bg"], fg=self.colors["fg"]))
-
         content_frame = tk.Frame(main_frame, bg=self.colors["bg"])
         content_frame.pack(fill=tk.BOTH, expand=True, padx=20, pady=20)
-
         help_text = scrolledtext.ScrolledText(
             content_frame,
             wrap=tk.WORD,
@@ -802,9 +789,9 @@ class DatebaseManager:
         )
         help_text.pack(fill=tk.BOTH, expand=True)
         help_text.vbar.configure(width=0)
-
         if self.language_mode == 0:
-            help_content = """Datebase 使用说明
+            help_content = """关于 Datebase
+开发者：Momster，保留所有权利。
 基本操作:
 - 点击左上角的 + 按钮添加新日期
 - 双击日期条目可以查看详细信息
@@ -819,6 +806,7 @@ class DatebaseManager:
 - Ctrl+N: 添加新日期
 - Delete 或 Ctrl+D: 删除选中日期 (需要二次确认)
 - Ctrl+U: 编辑选中日期
+- Ctrl+P: 切换隐私模式
 日期格式:
 - 支持 MM-DD 格式 (如: 12-25)
 - 支持 YYYY-MM-DD 格式 (如: 2023-12-25)
@@ -836,7 +824,8 @@ class DatebaseManager:
 - 明天和一周内的日期也会有不同的视觉提示
 """
         else:
-            help_content = """Datebase Help
+            help_content = """About Datebase
+Developer: Momster, all rights reserved.
 Basic Operations:
 - Click the + button on top left to add new date
 - Double click date items to view details
@@ -851,6 +840,7 @@ Shortcut Keys:
 - Ctrl+N: Add new date
 - Delete or Ctrl+D: Delete selected date (Requires confirmation)
 - Ctrl+U: Edit selected date
+- Ctrl+P: Toggle privacy mode
 Date Formats:
 - MM-DD format supported (e.g.: 12-25)
 - YYYY-MM-DD format supported (e.g.: 2023-12-25)
@@ -870,15 +860,97 @@ Tips:
         help_text.insert(tk.END, help_content)
         help_text.config(state=tk.DISABLED)
 
+        size_frame = tk.Frame(content_frame, bg=self.colors["bg"])
+        size_frame.pack(fill=tk.X, pady=(10, 0))
+
+        size_label_text = "窗口尺寸:" if self.language_mode == 0 else "Window Size:"
+        size_label = tk.Label(
+            size_frame,
+            text=size_label_text,
+            font=('Segoe UI', 10, 'bold'),
+            bg=self.colors["bg"],
+            fg=self.colors["fg"],
+            anchor="w"
+        )
+        size_label.pack(fill=tk.X, pady=(0, 5))
+
+        size_input_frame = tk.Frame(size_frame, bg=self.colors["bg"])
+        size_input_frame.pack(fill=tk.X)
+
+        width_label_text = "宽:" if self.language_mode == 0 else "W:"
+        width_label = tk.Label(
+            size_input_frame,
+            text=width_label_text,
+            font=('Segoe UI', 10),
+            bg=self.colors["bg"],
+            fg=self.colors["fg"]
+        )
+        width_label.pack(side=tk.LEFT)
+
+        self.width_entry = ModernEntry(
+            size_input_frame,
+            placeholder=str(self.root.winfo_width()),
+            width=80,
+            height=30
+        )
+        self.width_entry.pack(side=tk.LEFT, padx=(5, 10))
+        self.width_entry.insert(0, str(self.root.winfo_width()))
+
+        height_label_text = "高:" if self.language_mode == 0 else "H:"
+        height_label = tk.Label(
+            size_input_frame,
+            text=height_label_text,
+            font=('Segoe UI', 10),
+            bg=self.colors["bg"],
+            fg=self.colors["fg"]
+        )
+        height_label.pack(side=tk.LEFT)
+
+        self.height_entry = ModernEntry(
+            size_input_frame,
+            placeholder=str(self.root.winfo_height()),
+            width=80,
+            height=30
+        )
+        self.height_entry.pack(side=tk.LEFT, padx=(5, 10))
+        self.height_entry.insert(0, str(self.root.winfo_height()))
+
+        apply_text = "应用尺寸" if self.language_mode == 0 else "Apply Size"
+        apply_btn = ModernButton(
+            size_input_frame,
+            text=apply_text,
+            command=self.apply_window_size,
+            width=100,
+            height=30,
+            bg=self.colors["highlight"],
+            fg="white",
+            hover_bg=self.darken_color(self.colors["highlight"], 20)
+        )
+        apply_btn.pack(side=tk.LEFT, padx=(10, 0))
+
         title_bar.bind("<ButtonPress-1>", lambda e: self.on_dialog_title_press(e, help_win))
         title_bar.bind("<B1-Motion>", lambda e: self.on_dialog_title_motion(e, help_win))
         title_label.bind("<ButtonPress-1>", lambda e: self.on_dialog_title_press(e, help_win))
         title_label.bind("<B1-Motion>", lambda e: self.on_dialog_title_motion(e, help_win))
-
         help_win.protocol("WM_DELETE_WINDOW", lambda: help_win.destroy())
         help_win.bind("<Escape>", lambda e: help_win.destroy())
         help_win.grab_set()
         help_win.focus_set()
+
+    def apply_window_size(self):
+        try:
+            new_width = int(self.width_entry.get().strip())
+            new_height = int(self.height_entry.get().strip())
+            if new_width < 800 or new_height < 600:
+                error_text = "窗口尺寸不能小于 800x600!" if self.language_mode == 0 else "Window size cannot be less than 800x600!"
+                messagebox.showerror("错误", error_text, parent=self.help_window)
+                return
+            self.root.geometry(f"{new_width}x{new_height}")
+            self.window_size = (new_width, new_height)
+            self.save_config()
+        except ValueError:
+            error_text = "请输入有效的数字!" if self.language_mode == 0 else "Please enter valid numbers!"
+            messagebox.showerror("错误", error_text, parent=self.help_window)
 
     def on_dialog_title_press(self, event, window):
         self.dialog_x = event.x
@@ -901,7 +973,6 @@ Tips:
         x = self.root.winfo_x() + (self.root.winfo_width() - 400) // 2
         y = self.root.winfo_y() + (self.root.winfo_height() - 450) // 2
         dialog.geometry(f"400x450+{x}+{y}")
-
         main_frame = tk.Frame(
             dialog,
             bg=self.colors["bg"],
@@ -909,7 +980,6 @@ Tips:
             highlightbackground=self.colors["border"]
         )
         main_frame.pack(fill=tk.BOTH, expand=True, padx=1, pady=1)
-
         title_bar = tk.Frame(main_frame, bg=self.colors["bg"], height=30)
         title_bar.pack(fill=tk.X)
         title_bar.pack_propagate(False)
@@ -935,10 +1005,8 @@ Tips:
         close_btn.bind("<Button-1>", lambda e: dialog.destroy())
         close_btn.bind("<Enter>", lambda e: close_btn.configure(bg="#ff4444", fg="white"))
         close_btn.bind("<Leave>", lambda e: close_btn.configure(bg=self.colors["bg"], fg=self.colors["fg"]))
-
         content_frame = tk.Frame(main_frame, bg=self.colors["bg"])
         content_frame.pack(fill=tk.BOTH, expand=True, padx=20, pady=20)
-
         name_label_text = "名称:" if self.language_mode == 0 else "Name:"
         name_label = tk.Label(
             content_frame,
@@ -956,7 +1024,6 @@ Tips:
             height=35
         )
         name_entry.pack(fill=tk.X, pady=(0, 15))
-
         date_label_text = "日期 (MM-DD 或 YYYY-MM-DD):" if self.language_mode == 0 else "Date (MM-DD or YYYY-MM-DD):"
         date_label = tk.Label(
             content_frame,
@@ -974,7 +1041,6 @@ Tips:
             height=35
         )
         date_entry.pack(fill=tk.X, pady=(0, 15))
-
         note_label_text = "备注:" if self.language_mode == 0 else "Note:"
         note_label = tk.Label(
             content_frame,
@@ -992,7 +1058,6 @@ Tips:
             height=35
         )
         note_entry.pack(fill=tk.X, pady=(0, 15))
-
         scheme_label_text = "颜色方案:" if self.language_mode == 0 else "Color Scheme:"
         scheme_label = tk.Label(
             content_frame,
@@ -1010,10 +1075,8 @@ Tips:
             height=35
         )
         scheme_combo.pack(fill=tk.X, pady=(0, 20))
-
         button_frame = tk.Frame(content_frame, bg=self.colors["bg"])
         button_frame.pack(fill=tk.X, pady=(20, 0))
-
         def save_entry():
             name = name_entry.get().strip()
             date_str = date_entry.get().strip()
@@ -1038,7 +1101,6 @@ Tips:
             self.data[name] = {"date": date_str, "scheme": scheme_name, "note": note_str}
             self.save_data_and_refresh()
             dialog.destroy()
-
         cancel_text = "取消" if self.language_mode == 0 else "Cancel"
         save_text = "保存" if self.language_mode == 0 else "Save"
         cancel_btn = ModernButton(
@@ -1063,16 +1125,13 @@ Tips:
             hover_bg=self.darken_color(self.colors["highlight"], 20)
         )
         save_btn.pack(side=tk.RIGHT)
-
         name_entry.bind('<Return>', lambda e: date_entry.entry.focus())
         date_entry.bind('<Return>', lambda e: note_entry.entry.focus())
         note_entry.bind('<Return>', lambda e: save_entry())
-
         title_bar.bind("<ButtonPress-1>", lambda e: self.on_dialog_title_press(e, dialog))
         title_bar.bind("<B1-Motion>", lambda e: self.on_dialog_title_motion(e, dialog))
         title_label.bind("<ButtonPress-1>", lambda e: self.on_dialog_title_press(e, dialog))
         title_label.bind("<B1-Motion>", lambda e: self.on_dialog_title_motion(e, dialog))
-
         dialog.bind("<Escape>", lambda e: dialog.destroy())
         dialog.grab_set()
         dialog.focus_set()
@@ -1090,7 +1149,8 @@ Tips:
                 date_str = date_info["date"]
                 scheme_name = date_info.get("scheme", list(self.color_schemes.keys())[0])
                 days_until = self.calculate_days_until(date_str)
-                self.create_date_item(self.scrollable_frame, name, date_str, days_until, scheme_name)
+                display_name = self.mask_text(name) if self.privacy_mode else name
+                self.create_date_item(self.scrollable_frame, display_name, date_str, days_until, scheme_name)
         self.scrollable_frame.update_idletasks()
         self.canvas.configure(scrollregion=self.canvas.bbox("all"))
         self.update_boundary_indicators()
@@ -1141,7 +1201,6 @@ Tips:
     def create_date_item(self, parent, name, date_str, days_until, scheme_name):
         item_scheme = self.color_schemes.get(scheme_name, self.color_schemes[list(self.color_schemes.keys())[0]])
         item_colors = item_scheme["dark"] if self.is_dark_mode else item_scheme["light"]
-
         if days_until == 0:
             bg_color = item_colors["today_bg"]
             text_color = item_colors["today_fg"]
@@ -1173,7 +1232,6 @@ Tips:
                 status_text = f"{weeks}周后" if self.language_mode == 0 else f"In {weeks} weeks"
             else:
                 status_text = f"{days_until}天后" if self.language_mode == 0 else f"In {days_until} days"
-
         item_frame = tk.Frame(
             parent,
             height=self.item_height,
@@ -1186,10 +1244,8 @@ Tips:
         item_frame.bind("<Double-Button-1>", lambda e, n=name: self.view_date_details(n))
         item_frame.bind("<Button-1>", lambda e, n=name, f=item_frame: self.select_item(n, f))
         item_frame.bind("<Button-3>", lambda e, n=name: self.show_context_menu(e, n))
-
         content_frame = tk.Frame(item_frame, bg=bg_color)
         content_frame.pack(fill=tk.BOTH, expand=True, padx=15, pady=10)
-
         top_frame = tk.Frame(content_frame, bg=bg_color)
         top_frame.pack(fill=tk.X, pady=(0, 5))
         name_label = tk.Label(
@@ -1204,7 +1260,6 @@ Tips:
         name_label.bind("<Double-Button-1>", lambda e, n=name: self.view_date_details(n))
         name_label.bind("<Button-1>", lambda e, n=name, f=item_frame: self.select_item(n, f))
         name_label.bind("<Button-3>", lambda e, n=name: self.show_context_menu(e, n))
-
         status_label = tk.Label(
             top_frame,
             text=status_text,
@@ -1216,7 +1271,6 @@ Tips:
         status_label.bind("<Double-Button-1>", lambda e, n=name: self.view_date_details(n))
         status_label.bind("<Button-1>", lambda e, n=name, f=item_frame: self.select_item(n, f))
         status_label.bind("<Button-3>", lambda e, n=name: self.show_context_menu(e, n))
-
         middle_frame = tk.Frame(content_frame, bg=bg_color)
         middle_frame.pack(fill=tk.X, pady=(0, 5))
         date_label = tk.Label(
@@ -1231,7 +1285,6 @@ Tips:
         date_label.bind("<Double-Button-1>", lambda e, n=name: self.view_date_details(n))
         date_label.bind("<Button-1>", lambda e, n=name, f=item_frame: self.select_item(n, f))
         date_label.bind("<Button-3>", lambda e, n=name: self.show_context_menu(e, n))
-
         emoji_label = tk.Label(
             middle_frame,
             text=emoji,
@@ -1269,7 +1322,6 @@ Tips:
                 content_frame.configure(bg=bg_color)
                 for child in content_frame.winfo_children():
                     child.configure(bg=bg_color)
-
         self.selected_item = frame
         self.selected_item_name = name
         current_bg = frame.cget("bg")
@@ -1352,13 +1404,11 @@ Tips:
                     self.view_window.destroy()
             except:
                 self.view_window = None
-
         date_info = self.data.get(name, {"date": "", "scheme": list(self.color_schemes.keys())[0], "note": ""})
         current_date = date_info["date"]
         current_scheme = date_info.get("scheme", list(self.color_schemes.keys())[0])
         current_note = date_info.get("note", "")
         days_until = self.calculate_days_until(current_date)
-
         self.view_window = tk.Toplevel(self.root)
         view_win = self.view_window
         view_win.current_name = name
@@ -1370,7 +1420,6 @@ Tips:
         x = self.root.winfo_x() + (self.root.winfo_width() - 400) // 2
         y = self.root.winfo_y() + (self.root.winfo_height() - 400) // 2
         view_win.geometry(f"400x400+{x}+{y}")
-
         main_frame = tk.Frame(
             view_win,
             bg=self.colors["bg"],
@@ -1378,11 +1427,11 @@ Tips:
             highlightbackground=self.colors["border"]
         )
         main_frame.pack(fill=tk.BOTH, expand=True, padx=1, pady=1)
-
         title_bar = tk.Frame(main_frame, bg=self.colors["bg"], height=30)
         title_bar.pack(fill=tk.X)
         title_bar.pack_propagate(False)
-        title_text = f"查看 - {name}" if self.language_mode == 0 else f"View - {name}"
+        display_name = self.mask_text(name) if self.privacy_mode else name
+        title_text = f"查看 - {display_name}" if self.language_mode == 0 else f"View - {display_name}"
         title_label = tk.Label(
             title_bar,
             text=title_text,
@@ -1404,11 +1453,9 @@ Tips:
         close_btn.bind("<Button-1>", lambda e: view_win.destroy())
         close_btn.bind("<Enter>", lambda e: close_btn.configure(bg="#ff4444", fg="white"))
         close_btn.bind("<Leave>", lambda e: close_btn.configure(bg=self.colors["bg"], fg=self.colors["fg"]))
-
         content_frame = tk.Frame(main_frame, bg=self.colors["bg"])
         content_frame.pack(fill=tk.BOTH, expand=True, padx=20, pady=20)
-
-        name_label_text = f"名称: {name}" if self.language_mode == 0 else f"Name: {name}"
+        name_label_text = f"名称: {display_name}" if self.language_mode == 0 else f"Name: {display_name}"
         name_label = tk.Label(
             content_frame,
             text=name_label_text,
@@ -1418,7 +1465,6 @@ Tips:
             anchor="w"
         )
         name_label.pack(fill=tk.X, pady=(0, 10))
-
         date_label_text = f"日期: {current_date}" if self.language_mode == 0 else f"Date: {current_date}"
         date_label = tk.Label(
             content_frame,
@@ -1429,7 +1475,6 @@ Tips:
             anchor="w"
         )
         date_label.pack(fill=tk.X, pady=(0, 10))
-
         if days_until == 0:
             days_text = "今天" if self.language_mode == 0 else "Today"
         elif days_until == 1:
@@ -1445,7 +1490,6 @@ Tips:
                 days_text = f"{weeks}周后" if self.language_mode == 0 else f"In {weeks} weeks"
             else:
                 days_text = f"{days_until}天后" if self.language_mode == 0 else f"In {days_until} days"
-
         days_label_text = f"距离: {days_text}" if self.language_mode == 0 else f"Days until: {days_text}"
         days_label = tk.Label(
             content_frame,
@@ -1456,7 +1500,6 @@ Tips:
             anchor="w"
         )
         days_label.pack(fill=tk.X, pady=(0, 10))
-
         scheme_label_text = f"颜色方案: {current_scheme}" if self.language_mode == 0 else f"Color Scheme: {current_scheme}"
         scheme_label = tk.Label(
             content_frame,
@@ -1467,7 +1510,6 @@ Tips:
             anchor="w"
         )
         scheme_label.pack(fill=tk.X, pady=(0, 10))
-
         note_label_text = "备注:" if self.language_mode == 0 else "Note:"
         note_label = tk.Label(
             content_frame,
@@ -1492,14 +1534,11 @@ Tips:
         note_display.pack(fill=tk.X, pady=(0, 20))
         note_display.insert(tk.END, current_note if current_note else ("(无)" if self.language_mode == 0 else "(None)"))
         note_display.config(state=tk.DISABLED)
-
         button_frame = tk.Frame(content_frame, bg=self.colors["bg"])
         button_frame.pack(fill=tk.X, pady=(0, 0))
-
         def go_to_edit():
             view_win.destroy()
             self.edit_date_from_simple(name)
-
         edit_text = "编辑" if self.language_mode == 0 else "Edit"
         close_text = "关闭" if self.language_mode == 0 else "Close"
         edit_btn = ModernButton(
@@ -1524,12 +1563,10 @@ Tips:
             hover_bg="#cbd5e0"
         )
         close_btn_bottom.pack(side=tk.RIGHT)
-
         title_bar.bind("<ButtonPress-1>", lambda e: self.on_dialog_title_press(e, view_win))
         title_bar.bind("<B1-Motion>", lambda e: self.on_dialog_title_motion(e, view_win))
         title_label.bind("<ButtonPress-1>", lambda e: self.on_dialog_title_press(e, view_win))
         title_label.bind("<B1-Motion>", lambda e: self.on_dialog_title_motion(e, view_win))
-
         view_win.protocol("WM_DELETE_WINDOW", lambda: view_win.destroy())
         view_win.bind("<Escape>", lambda e: view_win.destroy())
         view_win.grab_set()
@@ -1540,7 +1577,6 @@ Tips:
         current_date = date_info["date"]
         current_scheme = date_info.get("scheme", list(self.color_schemes.keys())[0])
         current_note = date_info.get("note", "")
-
         dialog = tk.Toplevel(self.root)
         dialog.title("编辑日期")
         dialog.geometry("400x450")
@@ -1550,7 +1586,6 @@ Tips:
         x = self.root.winfo_x() + (self.root.winfo_width() - 400) // 2
         y = self.root.winfo_y() + (self.root.winfo_height() - 450) // 2
         dialog.geometry(f"400x450+{x}+{y}")
-
         main_frame = tk.Frame(
             dialog,
             bg=self.colors["bg"],
@@ -1558,11 +1593,11 @@ Tips:
             highlightbackground=self.colors["border"]
         )
         main_frame.pack(fill=tk.BOTH, expand=True, padx=1, pady=1)
-
         title_bar = tk.Frame(main_frame, bg=self.colors["bg"], height=30)
         title_bar.pack(fill=tk.X)
         title_bar.pack_propagate(False)
-        title_text = f"编辑 - {name}" if self.language_mode == 0 else f"Edit - {name}"
+        display_name = self.mask_text(name) if self.privacy_mode else name
+        title_text = f"编辑 - {display_name}" if self.language_mode == 0 else f"Edit - {display_name}"
         title_label = tk.Label(
             title_bar,
             text=title_text,
@@ -1584,10 +1619,8 @@ Tips:
         close_btn.bind("<Button-1>", lambda e: dialog.destroy())
         close_btn.bind("<Enter>", lambda e: close_btn.configure(bg="#ff4444", fg="white"))
         close_btn.bind("<Leave>", lambda e: close_btn.configure(bg=self.colors["bg"], fg=self.colors["fg"]))
-
         content_frame = tk.Frame(main_frame, bg=self.colors["bg"])
         content_frame.pack(fill=tk.BOTH, expand=True, padx=20, pady=20)
-
         name_label_text = "名称:" if self.language_mode == 0 else "Name:"
         name_label = tk.Label(
             content_frame,
@@ -1606,7 +1639,6 @@ Tips:
         )
         name_entry.pack(fill=tk.X, pady=(0, 15))
         name_entry.insert(0, name)
-
         date_label_text = "日期 (MM-DD 或 YYYY-MM-DD):" if self.language_mode == 0 else "Date (MM-DD or YYYY-MM-DD):"
         date_label = tk.Label(
             content_frame,
@@ -1625,7 +1657,6 @@ Tips:
         )
         date_entry.pack(fill=tk.X, pady=(0, 15))
         date_entry.insert(0, current_date)
-
         note_label_text = "备注:" if self.language_mode == 0 else "Note:"
         note_label = tk.Label(
             content_frame,
@@ -1644,7 +1675,6 @@ Tips:
         )
         note_entry.pack(fill=tk.X, pady=(0, 15))
         note_entry.insert(0, current_note)
-
         scheme_label_text = "颜色方案:" if self.language_mode == 0 else "Color Scheme:"
         scheme_label = tk.Label(
             content_frame,
@@ -1664,10 +1694,8 @@ Tips:
         scheme_combo.pack(fill=tk.X, pady=(0, 20))
         scheme_combo.selected.set(current_scheme)
         scheme_combo.canvas.itemconfig(scheme_combo.text, text=current_scheme)
-
         button_frame = tk.Frame(content_frame, bg=self.colors["bg"])
         button_frame.pack(fill=tk.X, pady=(20, 0))
-
         def save_update():
             new_name = name_entry.get().strip()
             date_str = date_entry.get().strip()
@@ -1696,7 +1724,6 @@ Tips:
                 self.data[name] = {"date": date_str, "scheme": scheme_name, "note": note_str}
             self.save_data_and_refresh()
             dialog.destroy()
-
         cancel_text = "取消" if self.language_mode == 0 else "Cancel"
         save_text = "保存" if self.language_mode == 0 else "Save"
         cancel_btn = ModernButton(
@@ -1721,16 +1748,13 @@ Tips:
             hover_bg=self.darken_color(self.colors["highlight"], 20)
         )
         save_btn.pack(side=tk.RIGHT)
-
         name_entry.bind('<Return>', lambda e: date_entry.entry.focus())
         date_entry.bind('<Return>', lambda e: note_entry.entry.focus())
         note_entry.bind('<Return>', lambda e: save_update())
-
         title_bar.bind("<ButtonPress-1>", lambda e: self.on_dialog_title_press(e, dialog))
         title_bar.bind("<B1-Motion>", lambda e: self.on_dialog_title_motion(e, dialog))
         title_label.bind("<ButtonPress-1>", lambda e: self.on_dialog_title_press(e, dialog))
         title_label.bind("<B1-Motion>", lambda e: self.on_dialog_title_motion(e, dialog))
-
         dialog.bind("<Escape>", lambda e: dialog.destroy())
         dialog.grab_set()
         dialog.focus_set()

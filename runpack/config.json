@@ -1,15 +1,16 @@
 {
   "dark_mode": true,
-  "language": 0,
+  "language": 1,
   "scheme_index": 0,
   "window_size": [
     1080,
     720
   ],
   "window_position": [
-    544,
-    232
+    455,
+    210
   ],
   "fullscreen": false,
-  "pre_fullscreen_geometry": "1080x720+331+164"
+  "pre_fullscreen_geometry": "1080x720+331+164",
+  "privacy_mode": false
 }
